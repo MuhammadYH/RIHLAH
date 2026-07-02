@@ -2512,12 +2512,33 @@ function subscribeRealtimeOnce() {
 /* ============================================================
    23. BOOT
    ============================================================ */
+// AUTO-LOGIN — dev/demo only. Lihat catatan keamanan di bawah.
+// Kredensial admin di-hardcode supaya app langsung masuk dashboard
+// tanpa mengisi form login. Session Supabase asli tetap dibuat,
+// jadi RLS di database tetap lolos (auth.uid() tetap valid).
+const AUTO_LOGIN_ID       = 'ADM-001';
+const AUTO_LOGIN_PASSWORD = '1234567890';
+
 async function boot() {
   // Init profile popup
   initProfilePopup();
 
   // Cek sesi Supabase yang masih aktif (misal: refresh halaman)
-  const session = await window.PEKA_DB.authGetSession();
+  let session = await window.PEKA_DB.authGetSession();
+
+  if (!session) {
+    // Belum login — auto-login pakai kredensial admin, bukan tampilkan form.
+    const result = await window.PEKA_DB.authLogin(AUTO_LOGIN_ID, AUTO_LOGIN_PASSWORD);
+    if (result.error) {
+      console.error('Auto-login gagal:', result.error);
+      showLoginScreen();
+      initLogin();
+      initEventListeners();
+      setInterval(updateTimestamp, 1000);
+      return;
+    }
+    session = await window.PEKA_DB.authGetSession();
+  }
 
   if (session) {
     // Sudah login — ambil profil & langsung buka app
